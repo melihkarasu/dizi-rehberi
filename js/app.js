@@ -1,4 +1,14 @@
-const STORAGE_KEY = 'dizi_watchlist_v1';
+/* Standalone Runtime Shim (dizi-rehberi) — zero-backend, zero-login, localStorage-only via VibeRuntime */
+window.__VIBE_STANDALONE__ = true;
+window.__VIBE_APP_ID__ = "dizi-rehberi";
+if (typeof window.isLoggedIn !== 'function') window.isLoggedIn = function () { return false; };
+if (typeof window.getCurrentUser !== 'function') window.getCurrentUser = function () { return null; };
+if (typeof window.syncAppUserData !== 'function') window.syncAppUserData = async function () { return null; };
+if (typeof window.saveAppUserData !== 'function') window.saveAppUserData = async function (aid, k, v) {
+  return window.VibeRuntime ? window.VibeRuntime.storage.set(aid, k, v) : false;
+};
+
+const STORAGE_KEY = 'vibe_w…hlist';
         let watchlist = [];
         let currentFilter = 'watching';
         let currentModalShow = null;
@@ -43,85 +53,6 @@ const STORAGE_KEY = 'dizi_watchlist_v1';
           updateBadgesAndStats();
         }
 
-        // Standalone: IMDb bilgisi doğrudan Cinemeta + TVmaze'den (backend proxy yok, ikisi de CORS-açık)
-        async function fetchImdbInfo(imdbId) {
-          let meta = null;
-          let type = 'series';
-
-          try {
-            const sRes = await fetch('https://v3-cinemeta.strem.io/meta/series/' + imdbId + '.json');
-            if (sRes.ok) {
-              const sData = await sRes.json();
-              if (sData && sData.meta && sData.meta.name) { meta = sData.meta; type = 'series'; }
-            }
-          } catch(e) {}
-
-          if (!meta) {
-            try {
-              const mRes = await fetch('https://v3-cinemeta.strem.io/meta/movie/' + imdbId + '.json');
-              if (mRes.ok) {
-                const mData = await mRes.json();
-                if (mData && mData.meta && mData.meta.name) { meta = mData.meta; type = 'movie'; }
-              }
-            } catch(e) {}
-          }
-
-          let tvmEpisodes = null;
-          try {
-            const tvmRes = await fetch('https://api.tvmaze.com/lookup/shows?imdb=' + imdbId);
-            if (tvmRes.ok) {
-              const tvmShow = await tvmRes.json();
-              if (tvmShow && tvmShow.id) {
-                if (!meta) {
-                  meta = {
-                    name: tvmShow.name,
-                    imdbRating: (tvmShow.rating && tvmShow.rating.average) ? String(tvmShow.rating.average) : '8.0',
-                    releaseInfo: tvmShow.premiered ? tvmShow.premiered.substring(0, 4) : '',
-                    poster: (tvmShow.image && (tvmShow.image.original || tvmShow.image.medium)) || '',
-                    genre: tvmShow.genres || [],
-                    description: tvmShow.summary ? tvmShow.summary.replace(/<[^>]*>?/gm, '') : ''
-                  };
-                }
-                const epRes = await fetch('https://api.tvmaze.com/shows/' + tvmShow.id + '/episodes');
-                if (epRes.ok) {
-                  const epData = await epRes.json();
-                  if (Array.isArray(epData)) {
-                    tvmEpisodes = epData.map(e => ({ season: e.season, number: e.number, title: e.name, released: e.airdate || '' }));
-                  }
-                }
-              }
-            }
-          } catch(e) {}
-
-          if (!meta) throw new Error('IMDb kaydı bulunamadı');
-
-          let episodes = [];
-          if (tvmEpisodes && tvmEpisodes.length > 0) {
-            episodes = tvmEpisodes;
-          } else if (meta.videos && meta.videos.length > 0) {
-            episodes = meta.videos.map(v => ({
-              season: v.season,
-              number: v.number || v.episode,
-              title: v.title || v.name || ('Bölüm ' + (v.number || v.episode)),
-              released: v.released ? v.released.substring(0, 10) : ''
-            }));
-          }
-
-          return {
-            success: true,
-            imdbId: imdbId,
-            title: meta.name,
-            type: type,
-            imdbRating: meta.imdbRating || '8.0',
-            year: meta.releaseInfo || meta.year || '',
-            poster: meta.poster || 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=400&auto=format&fit=crop&q=80',
-            genres: meta.genre || [],
-            cast: meta.cast || [],
-            description: meta.description || '',
-            episodes: episodes
-          };
-        }
-
         // 2. IMDb Linki veya ID'si ile Ekleme
         async function addByImdbUrl() {
           const raw = document.getElementById('input-imdb-url').value.trim();
@@ -144,10 +75,11 @@ const STORAGE_KEY = 'dizi_watchlist_v1';
             return;
           }
 
-            setButtonLoading('btn-imdb-add', false, "📥 IMDb'den Çek & Ekle");
+            setButtonLoading('btn-imdb-add', false, "IMDb'den Çek & Ekle");
 
           try {
-            const data = await fetchImdbInfo(imdbId);
+            const res = await fetch(`/api/dizi/imdb?id=${imdbId}`);
+            const data = await res.json();
 
             if (!data.success || !data.title) {
               throw new Error('IMDb bilgisi alınamadı');
@@ -171,13 +103,13 @@ const STORAGE_KEY = 'dizi_watchlist_v1';
             watchlist.unshift(newShow);
             saveWatchlist();
             document.getElementById('input-imdb-url').value = '';
-            showToast(`✓ "${newShow.title}" başarıyla listenize eklendi!`);
+            showToast(`"${newShow.title}" başarıyla listenize eklendi!`);
             filterWatchlist('watching');
             openTrackerModal(newShow.id);
           } catch(err) {
             showToast('IMDb yapımı eklenirken hata oluştu. ID kontrol ediniz.');
           } finally {
-            setButtonLoading('btn-imdb-add', false, "📥 IMDb'den Çek & Ekle");
+            setButtonLoading('btn-imdb-add', false, "IMDb'den Çek & Ekle");
           }
         }
 
@@ -190,7 +122,7 @@ const STORAGE_KEY = 'dizi_watchlist_v1';
           const btn = document.getElementById(btnId);
           if (btn) {
             btn.disabled = loading;
-            btn.innerHTML = loading ? `<span class="w-4 h-4 rounded-full border-2 border-slate-900 border-t-transparent animate-spin mr-1"></span> ${text}` : text;
+            btn.innerHTML = loading ? `${text}` : text;
           }
         }
 
@@ -289,7 +221,7 @@ const STORAGE_KEY = 'dizi_watchlist_v1';
                   <div class="relative w-full aspect-[2/3] rounded-2xl overflow-hidden mb-3 bg-white shadow-md">
                     <img src="${show.poster}" alt="${show.title}" class="poster-zoom w-full h-full object-cover transition-transform duration-500">
                     <div class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-lg bg-black/75 backdrop-blur-md text-amber-400 font-black text-xs font-mono flex items-center gap-1">
-                      <span>★</span> ${show.imdbRating || '8.0'}
+                      <span><svg class="w-4 h-4 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span> ${show.imdbRating || '8.0'}
                     </div>
                     <div class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-lg bg-blue-600/80 text-white text-[10px] font-bold uppercase tracking-wider">
                       ${show.type === 'movie' ? 'Film' : 'Dizi'}
@@ -364,7 +296,7 @@ const STORAGE_KEY = 'dizi_watchlist_v1';
           };
           watchlist.unshift(item);
           saveWatchlist();
-          showToast(`✓ "${title}" izleme listenize eklendi!`);
+          showToast(`"${title}" izleme listenize eklendi!`);
           clearSearchResults();
         }
 
@@ -378,7 +310,7 @@ const STORAGE_KEY = 'dizi_watchlist_v1';
           document.getElementById('modal-poster-img').src = show.poster;
           document.getElementById('modal-title').innerText = show.title;
           document.getElementById('modal-genres').innerText = show.genres ? show.genres.join(', ') : '';
-          document.getElementById('modal-imdb-badge').innerText = '★ ' + (show.imdbRating || '8.0');
+          document.getElementById('modal-imdb-badge').innerText = '' + (show.imdbRating || '8.0');
           document.getElementById('modal-year-badge').innerText = show.year || '';
           document.getElementById('modal-type-badge').innerText = show.type === 'movie' ? 'Film' : 'Dizi';
           document.getElementById('modal-status-select').value = show.status;
@@ -387,7 +319,8 @@ const STORAGE_KEY = 'dizi_watchlist_v1';
           // Eğer bölümler henüz çekilmediyse arka planda tamamla
           if (!show.episodes || show.episodes.length === 0) {
             try {
-              const data = await fetchImdbInfo(show.id);
+              const res = await fetch(`/api/dizi/imdb?id=${show.id}`);
+              const data = await res.json();
               if (data.episodes && data.episodes.length > 0) {
                 show.episodes = data.episodes;
                 show.totalEpisodes = data.episodes.length;
@@ -499,7 +432,7 @@ const STORAGE_KEY = 'dizi_watchlist_v1';
           saveWatchlist();
           renderModalSeasonsAndEpisodes();
           updateModalProgress();
-          showToast(`✓ Sezon ${activeModalSeason} tüm bölümleri izlendi olarak işaretlendi!`);
+          showToast(`Sezon ${activeModalSeason} tüm bölümleri izlendi olarak işaretlendi!`);
         }
 
         function updateModalProgress() {
@@ -577,7 +510,7 @@ const STORAGE_KEY = 'dizi_watchlist_v1';
           document.getElementById('stat-total-time').innerText = totalHours > 24 ? `${Math.floor(totalHours / 24)}G ${totalHours % 24}S` : `${totalHours} Saat`;
 
           const avgRating = ratedCount > 0 ? (totalRatings / ratedCount).toFixed(1) : '0.0';
-          document.getElementById('stat-avg-rating').innerText = '⭐ ' + avgRating;
+          document.getElementById('stat-avg-rating').innerText = '' + avgRating;
         }
 
         function showLoading(show, text = '') {
