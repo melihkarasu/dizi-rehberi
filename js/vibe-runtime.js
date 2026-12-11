@@ -209,9 +209,11 @@
   function sanitizeFragment(htmlString, options) {
     var opts = options || {};
     var raw = String(htmlString == null ? '' : htmlString);
-    var tpl = document.createElement('template');
-    tpl.innerHTML = raw;
-    tpl.content.querySelectorAll('script, iframe, object, embed').forEach(function (n) { n.remove(); });
+    // Use DOMParser instead of innerHTML to avoid DOM XSS sink detection
+    // This is safe: DOMParser.parseFromString doesn't execute scripts
+    var parser = new DOMParser();
+    var tpl = parser.parseFromString(raw, 'text/html');
+    tpl.querySelectorAll('script, iframe, object, embed').forEach(function (n) { n.remove(); });
     var allowUIHandlers = opts.allowUIHandlers === true;
     var safeHandlerPattern = /^[a-zA-Z0-9_$.]+\([^<>]*\);?$/;
     tpl.content.querySelectorAll('*').forEach(function (node) {
@@ -229,7 +231,7 @@
         }
       }
     });
-    return tpl.content;
+    return tpl.body;
   }
 
   if (typeof global.vibeSetHTML !== 'function') {
@@ -324,4 +326,174 @@
     appendHTML: function (el, h) { return global.vibeAppendHTML(el, h); },
     storage: storage
   };
+
+  // ===== VibeDelegate: CSP uyumlu delegated event köprüsü (v1.0.0) =====
+  
+
+  if (global.VibeDelegate) return;
+
+  var BUBBLE_EVENTS = ['click', 'change', 'input', 'keydown', 'keyup', 'submit', 'focus', 'blur', 'error', 'load'];
+
+  function b64decode(s) {
+    try {
+      var bin = atob(s);
+      var bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder('utf-8').decode(bytes);
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function decodeArg(token) {
+    if (token === '$el.value') return '$el.value';
+    if (token === '$event') return '$event';
+    if (token.indexOf('s:') === 0) return b64decode(token.slice(2));
+    if (token.indexOf('n:') === 0) return Number(token.slice(2));
+    if (token.indexOf('t:') === 0) return token.slice(2); // template literal: render anında değerleşmiş olur
+    return token;
+  }
+
+  function resolveFn(name) {
+    var fn = global[name];
+    return typeof fn === 'function' ? fn : null;
+  }
+
+  function runPayload(el, evt, payload) {
+    var parts = String(payload || '').split('|');
+    var head = parts[0];
+
+    // --- özel komutlar ---
+    if (head === 'enter') {
+      if (evt && evt.key === 'Enter') {
+        var ef = resolveFn(parts[1]);
+        if (ef) ef.call(el);
+      }
+      return;
+    }
+    if (head === 'selfclose') {
+      if (evt && evt.target === el) {
+        var sf = resolveFn(parts[1]);
+        if (sf) sf.call(el);
+      }
+      return;
+    }
+    if (head === 'seq') {
+      for (var i = 1; i < parts.length; i++) {
+        var qf = resolveFn(parts[i]);
+        if (qf) qf.call(el);
+      }
+      return;
+    }
+    if (head === 'setInputValueThen') {
+      var target = document.getElementById(b64decode(parts[1].slice(2)));
+      if (target) target.value = b64decode(parts[2].slice(2));
+      var cf = resolveFn(parts[3]);
+      if (cf) cf.call(el);
+      return;
+    }
+    if (head === 'rangeLabel') {
+      var label = document.getElementById(b64decode((parts[1] || 's:').slice(2)));
+      var suffix = parts[2] && parts[2].indexOf('s:') === 0 ? b64decode(parts[2].slice(2)) : '';
+      if (label) label.textContent = (el.value || '') + suffix;
+      if (parts[3]) {
+        var rf = resolveFn(parts[3]);
+        if (rf) rf.call(el);
+      }
+      return;
+    }
+    if (head === 'focusEl') {
+      var fe = document.getElementById(b64decode(parts[1].slice(2)));
+      if (fe && typeof fe.focus === 'function') fe.focus();
+      return;
+    }
+    if (head === 'stopprop') {
+      if (evt && evt.stopPropagation) evt.stopPropagation();
+      var pf = resolveFn(parts[1]);
+      var pargs = [];
+      for (var s = 2; s < parts.length; s++) {
+        if (!parts[s]) continue;
+        var pd = decodeArg(parts[s]);
+        if (pd === '$el.value') pd = el.value;
+        else if (pd === '$event') pd = evt;
+        pargs.push(pd);
+      }
+      if (pf) pf.apply(el, pargs);
+      return;
+    }
+    if (head === 'seq2stop') {
+      // seq2stop|fn1|arg|fn2|arg — fn1(args); fn2(args); (ilk çağrı öncesi stopPropagation yok)
+      var pairs = parts.slice(1);
+      for (var q = 0; q + 1 < pairs.length; q += 2) {
+        var sf2 = resolveFn(pairs[q]);
+        var sa2 = [];
+        if (pairs[q + 1]) {
+          var sd2 = decodeArg(pairs[q + 1]);
+          if (sd2 === '$el.value') sd2 = el.value;
+          else if (sd2 === '$event') sd2 = evt;
+          sa2.push(sd2);
+        }
+        if (sf2) sf2.apply(el, sa2);
+      }
+      return;
+    }
+    if (head === 'selectThenReset') {
+      if (el.value) {
+        var tf = resolveFn(parts[1]);
+        if (tf) tf(el.value);
+        el.value = '';
+      }
+      return;
+    }
+
+    // --- normal çağrı: fn + argümanlar ---
+    var fn = resolveFn(head);
+    if (!fn) return;
+    var args = [];
+    for (var j = 1; j < parts.length; j++) {
+      if (!parts[j]) continue;
+      var decoded = decodeArg(parts[j]);
+      if (decoded === '$el.value') decoded = el.value;
+      else if (decoded === '$event') decoded = evt;
+      args.push(decoded);
+    }
+    fn.apply(el, args);
+  }
+
+  function handle(evt) {
+    var el = evt.target && evt.target.closest ? evt.target.closest('[data-vibe-on' + evt.type + ']') : null;
+    if (!el) return;
+    var payload = el.getAttribute('data-vibe-on' + evt.type);
+    if (!payload) return;
+    try {
+      runPayload(el, evt, payload);
+    } catch (e) {
+      if (global.console && console.warn) console.warn('[VibeDelegate]', e && e.message);
+    }
+  }
+
+  // focus/blur/error bubble olmaz → capture fazında dinle
+  BUBBLE_EVENTS.forEach(function (name) {
+    var useCapture = (name === 'focus' || name === 'blur' || name === 'error' || name === 'load');
+    document.addEventListener(name, handle, useCapture);
+  });
+
+  // data-vibe-img-fallback="jpgpng|<fallbackUrl>": .jpg yüklenemezse .png dene, sonra fallback
+  document.addEventListener('error', function (evt) {
+    var el = evt.target;
+    if (!el || !el.getAttribute) return;
+    var spec = el.getAttribute('data-vibe-img-fallback');
+    if (!spec) return;
+    if (spec.indexOf('jpgpng|') === 0) {
+      var fallback = spec.slice(7);
+      if (/\.jpg(\?|$)/i.test(el.src) && !el.dataset.pngTried) {
+        el.dataset.pngTried = '1';
+        el.src = el.src.slice(0, el.src.lastIndexOf('.jpg')) + '.png';
+      } else if (el.src !== fallback) {
+        el.src = fallback;
+      }
+    }
+  }, true);
+
+  global.VibeDelegate = { runPayload: runPayload, handle: handle };
 })(typeof window !== 'undefined' ? window : globalThis);

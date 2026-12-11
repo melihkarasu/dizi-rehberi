@@ -9,6 +9,16 @@ if (typeof window.saveAppUserData !== 'function') window.saveAppUserData = async
 };
 
 const STORAGE_KEY = 'vibe_w…hlist';
+// XSS Prevention: HTML escape utility
+function escapeHtml(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
         let watchlist = [];
         let currentFilter = 'watching';
         let currentModalShow = null;
@@ -251,11 +261,11 @@ const STORAGE_KEY = 'vibe_w…hlist';
 
                 <div class="pt-3 border-t border-mistral-hairline flex items-center justify-between mt-3">
                   ${isSearch ? `
-                    <button onclick="addSearchResultByRenderedIdx(${idx})"" class="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition flex items-center justify-center gap-1.5">
+                    <button data-vibe-onclick="addSearchResultByRenderedIdx|t:idx"" class="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition flex items-center justify-center gap-1.5">
                       <span>+</span> İzleme Listeme Ekle
                     </button>
                   ` : `
-                    <button onclick="openTrackerModal('${show.id}')" class="text-xs text-blue-400 hover:text-blue-300 font-bold transition">
+                    <button data-vibe-onclick="openTrackerModal|t:${show.id} class="text-xs text-blue-400 hover:text-blue-300 font-bold transition">
                       Bölüm Takibi &rarr;
                     </button>
                     <span class="text-[11px] px-2 py-0.5 rounded-md font-semibold ${show.status === 'watching' ? 'bg-blue-500/20 text-blue-300' : (show.status === 'completed' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-mistral-cream text-mistral-slate')}">
@@ -353,7 +363,7 @@ const STORAGE_KEY = 'vibe_w…hlist';
           // Sezon sekmeleri
           const tabsBox = document.getElementById('modal-seasons-tabs');
           tabsBox.innerHTML = seasons.map(sn => `
-            <button onclick="switchModalSeason(${sn})" class="px-3 py-1.5 rounded-xl text-xs font-bold ${sn === activeModalSeason ? 'bg-blue-600 text-white' : 'bg-white text-mistral-slate hover:text-mistral-ink'} transition">
+            <button data-vibe-onclick="switchModalSeason|t:sn" class="px-3 py-1.5 rounded-xl text-xs font-bold ${sn === activeModalSeason ? 'bg-blue-600 text-white' : 'bg-white text-mistral-slate hover:text-mistral-ink'} transition">
               Sezon ${sn}
             </button>
           `).join('');
@@ -377,7 +387,7 @@ const STORAGE_KEY = 'vibe_w…hlist';
             const isWatched = (currentModalShow.watchedEpisodes || []).includes(epCode);
 
             return `
-              <div class="episode-row p-3 rounded-xl bg-white border border-mistral-hairline flex items-center justify-between transition cursor-pointer" onclick="toggleEpisodeWatch('${epCode}')">
+              <div class="episode-row p-3 rounded-xl bg-white border border-mistral-hairline flex items-center justify-between transition cursor-pointer" data-vibe-onclick="toggleEpisodeWatch|t:${epCode}>
                 <div class="flex items-center gap-3">
                   <input type="checkbox" ${isWatched ? 'checked' : ''} class="w-4 h-4 rounded bg-white border-mistral-hairline text-blue-600 focus:ring-0 cursor-pointer pointer-events-none">
                   <div>
@@ -537,3 +547,7 @@ const STORAGE_KEY = 'vibe_w…hlist';
           loadWatchlist();
           filterWatchlist('watching');
         });
+window.addSearchResultByRenderedIdx = addSearchResultByRenderedIdx;
+window.openTrackerModal = openTrackerModal;
+window.switchModalSeason = switchModalSeason;
+window.toggleEpisodeWatch = toggleEpisodeWatch;

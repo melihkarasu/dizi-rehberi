@@ -58,25 +58,25 @@
           </p>
           <div class="flex flex-col sm:flex-row gap-3">
             <div class="relative flex-1">
-              <input type="text" id="input-imdb-url" placeholder="https://www.imdb.com/title/tt0903747/ veya tt0903747" onkeyup="if(event.key==='Enter') addByImdbUrl()" class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-mistral-canvas border border-mistral-hairline text-sm text-mistral-ink placeholder-slate-500 focus:border-amber-400 focus:outline-none font-mono">
+              <input type="text" id="input-imdb-url" placeholder="https://www.imdb.com/title/tt0903747/ veya tt0903747" data-vibe-onkeydown="enter|addByImdbUrl" class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-mistral-canvas border border-mistral-hairline text-sm text-mistral-ink placeholder-slate-500 focus:border-amber-400 focus:outline-none font-mono">
               <span class="absolute left-3.5 top-3 text-amber-500 text-xs font-bold"><svg class="w-4 h-4 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span>
             </div>
-            <button onclick="addByImdbUrl()" id="btn-imdb-add" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition shadow-lg shadow-amber-500/20 flex items-center justify-center gap-1.5 shrink-0">
+            <button data-vibe-onclick="addByImdbUrl" id="btn-imdb-add" class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs transition shadow-lg shadow-amber-500/20 flex items-center justify-center gap-1.5 shrink-0">
               <span><svg class="w-4 h-4 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg></span> IMDb'den Çek & Ekle
             </button>
           </div>
           <!-- Hazır Örnek Linkler -->
           <div class="mt-2.5 flex flex-wrap items-center gap-2 text-xs">
             <span class="text-mistral-stone text-[11px]">Hızlı Örnekler:</span>
-            <button onclick="quickImdb('tt0903747')" class="text-[11px] text-amber-700 hover:underline font-medium">Breaking Bad</button>
+            <button data-vibe-onclick="quickImdb|s:dHQwOTAzNzQ3" class="text-[11px] text-amber-700 hover:underline font-medium">Breaking Bad</button>
             <span class="text-slate-700">•</span>
-            <button onclick="quickImdb('tt1534360')" class="text-[11px] text-amber-700 hover:underline font-medium">Ezel</button>
+            <button data-vibe-onclick="quickImdb|s:dHQxNTM0MzYw" class="text-[11px] text-amber-700 hover:underline font-medium">Ezel</button>
             <span class="text-slate-700">•</span>
-            <button onclick="quickImdb('tt1375666')" class="text-[11px] text-amber-700 hover:underline font-medium">Inception (Film)</button>
+            <button data-vibe-onclick="quickImdb|s:dHQxMzc1NjY2" class="text-[11px] text-amber-700 hover:underline font-medium">Inception (Film)</button>
             <span class="text-slate-700">•</span>
-            <button onclick="quickImdb('tt0944947')" class="text-[11px] text-amber-700 hover:underline font-medium">Game of Thrones</button>
+            <button data-vibe-onclick="quickImdb|s:dHQwOTQ0OTQ3" class="text-[11px] text-amber-700 hover:underline font-medium">Game of Thrones</button>
             <span class="text-slate-700">•</span>
-            <button onclick="quickImdb('tt0421384')" class="text-[11px] text-amber-700 hover:underline font-medium">Kurtlar Vadisi</button>
+            <button data-vibe-onclick="quickImdb|s:dHQwNDIxMzg0" class="text-[11px] text-amber-700 hover:underline font-medium">Kurtlar Vadisi</button>
           </div>
         </div>
 
@@ -85,10 +85,10 @@
           <label class="block text-xs font-semibold uppercase tracking-wider text-mistral-slate mb-2">Veya İsimle Dizi Ara</label>
           <div class="flex flex-col sm:flex-row gap-3">
             <div class="relative flex-1">
-              <input type="text" id="input-title-search" placeholder="Dizi adı yazın (Örn: Succession, Dark, The Last of Us, Peaky Blinders)..." onkeyup="if(event.key==='Enter') searchShowsByName()" class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-mistral-hairline text-sm text-mistral-ink placeholder-slate-500 focus:border-blue-400 focus:outline-none">
+              <input type="text" id="input-title-search" placeholder="Dizi adı yazın (Örn: Succession, Dark, The Last of Us, Peaky Blinders)..." data-vibe-onkeydown="enter|searchShowsByName" class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-mistral-hairline text-sm text-mistral-ink placeholder-slate-500 focus:border-blue-400 focus:outline-none">
               <span class="absolute left-3.5 top-3 text-mistral-stone text-sm"><svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
             </div>
-            <button onclick="searchShowsByName()" class="px-5 py-2.5 rounded-xl text-mistral-ink font-bold bg-mistral-cream-light hover:bg-mistral-cream-deeper text-mistral-ink font-bold font-semibold text-xs transition shrink-0">
+            <button data-vibe-onclick="searchShowsByName" class="px-5 py-2.5 rounded-xl text-mistral-ink font-bold bg-mistral-cream-light hover:bg-mistral-cream-deeper text-mistral-ink font-bold font-semibold text-xs transition shrink-0">
               Dizi Ara
             </button>
           </div>
@@ -99,23 +99,23 @@
       <!-- 2. İZLEME LİSTESİ SEKMELERİ (WATCHLIST TABS) -->
       <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div class="flex p-1 rounded-xl bg-white border border-mistral-hairline">
-          <button onclick="filterWatchlist('watching')" id="btn-tab-watching" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-blue-500 text-white transition flex items-center gap-1.5 shadow">
+          <button data-vibe-onclick="filterWatchlist|s:d2F0Y2hpbmc=" id="btn-tab-watching" class="px-4 py-1.5 rounded-lg text-xs font-bold bg-blue-500 text-white transition flex items-center gap-1.5 shadow">
             <span><svg class="w-4 h-4 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></span> İzleniyor (<span id="count-watching">0</span>)
           </button>
-          <button onclick="filterWatchlist('plan')" id="btn-tab-plan" class="px-4 py-1.5 rounded-lg text-xs font-bold text-mistral-slate hover:text-white transition flex items-center gap-1.5">
+          <button data-vibe-onclick="filterWatchlist|s:cGxhbg==" id="btn-tab-plan" class="px-4 py-1.5 rounded-lg text-xs font-bold text-mistral-slate hover:text-white transition flex items-center gap-1.5">
             <span></span> İzlenecek (<span id="count-plan">0</span>)
           </button>
-          <button onclick="filterWatchlist('completed')" id="btn-tab-completed" class="px-4 py-1.5 rounded-lg text-xs font-bold text-mistral-slate hover:text-white transition flex items-center gap-1.5">
+          <button data-vibe-onclick="filterWatchlist|s:Y29tcGxldGVk" id="btn-tab-completed" class="px-4 py-1.5 rounded-lg text-xs font-bold text-mistral-slate hover:text-white transition flex items-center gap-1.5">
             <span><svg class="w-4 h-4 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span> Tamamlandı (<span id="count-completed">0</span>)
           </button>
-          <button onclick="filterWatchlist('all')" id="btn-tab-all" class="px-4 py-1.5 rounded-lg text-xs font-bold text-mistral-slate hover:text-white transition flex items-center gap-1.5">
+          <button data-vibe-onclick="filterWatchlist|s:YWxs" id="btn-tab-all" class="px-4 py-1.5 rounded-lg text-xs font-bold text-mistral-slate hover:text-white transition flex items-center gap-1.5">
             <span><svg class="w-4 h-4 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span> Tümü (<span id="count-all">0</span>)
           </button>
         </div>
 
         <div id="search-results-banner" class="hidden text-xs text-blue-400 font-semibold flex items-center gap-2">
           <span>Arama Sonuçları Gösteriliyor</span>
-          <button onclick="clearSearchResults()" class="text-mistral-slate hover:text-mistral-ink underline">İzleme Listeme Dön</button>
+          <button data-vibe-onclick="clearSearchResults" class="text-mistral-slate hover:text-mistral-ink underline">İzleme Listeme Dön</button>
         </div>
       </div>
 
@@ -173,7 +173,7 @@
         <div class="relative w-full max-w-3xl bg-white border border-mistral-hairline rounded-3xl overflow-hidden shadow-2xl max-h-[92vh] flex flex-col">
           
           <!-- Kapat Butonu -->
-          <button onclick="closeTrackerModal()" class="absolute top-4 right-4 z-10 w-9 h-9 rounded-full bg-white hover:bg-mistral-cream text-mistral-slate hover:text-mistral-orange flex items-center justify-center transition border border-mistral-hairline text-sm"><svg class="w-4 h-4 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+          <button data-vibe-onclick="closeTrackerModal" class="absolute top-4 right-4 z-10 w-9 h-9 rounded-full bg-white hover:bg-mistral-cream text-mistral-slate hover:text-mistral-orange flex items-center justify-center transition border border-mistral-hairline text-sm"><svg class="w-4 h-4 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
 
           <!-- Modal Başlık Bölümü -->
           <div class="p-6 bg-white border-b border-mistral-hairline flex flex-col sm:flex-row items-center sm:items-start gap-5 shrink-0">
@@ -194,7 +194,7 @@
               <div class="flex flex-wrap items-center justify-center sm:justify-start gap-3 mt-4 pt-3 border-t border-mistral-hairline">
                 <div class="flex items-center gap-2">
                   <span class="text-xs text-mistral-slate">Durum:</span>
-                  <select id="modal-status-select" onchange="updateModalStatus()" class="px-3 py-1.5 rounded-xl bg-white border border-mistral-hairline text-xs text-mistral-ink font-semibold">
+                  <select id="modal-status-select" data-vibe-onchange="updateModalStatus" class="px-3 py-1.5 rounded-xl bg-white border border-mistral-hairline text-xs text-mistral-ink font-semibold">
                     <option value="watching">İzleniyor</option>
                     <option value="plan">İzlenecek</option>
                     <option value="completed">Tamamlandı</option>
@@ -203,7 +203,7 @@
 
                 <div class="flex items-center gap-2">
                   <span class="text-xs text-mistral-slate">Puanım:</span>
-                  <select id="modal-user-rating" onchange="updateModalUserRating()" class="px-3 py-1.5 rounded-xl bg-white border border-mistral-hairline text-xs text-amber-400 font-bold">
+                  <select id="modal-user-rating" data-vibe-onchange="updateModalUserRating" class="px-3 py-1.5 rounded-xl bg-white border border-mistral-hairline text-xs text-amber-400 font-bold">
                     <option value="0">Puansız</option>
                     <option value="10">10 (Başyapıt)</option>
                     <option value="9">9 (Harika)</option>
@@ -214,7 +214,7 @@
                   </select>
                 </div>
 
-                <button onclick="removeShowFromWatchlist()" class="text-xs text-rose-400 hover:underline ml-auto">
+                <button data-vibe-onclick="removeShowFromWatchlist" class="text-xs text-rose-400 hover:underline ml-auto">
                   Listeden Sil
                 </button>
               </div>
@@ -239,7 +239,7 @@
               <div class="flex flex-wrap gap-1.5" id="modal-seasons-tabs">
                 <!-- JS ile sezon butonları -->
               </div>
-              <button onclick="markCurrentSeasonWatched()" class="text-xs px-3 py-1.5 rounded-xl bg-white hover:bg-mistral-cream text-mistral-slate transition">
+              <button data-vibe-onclick="markCurrentSeasonWatched" class="text-xs px-3 py-1.5 rounded-xl bg-white hover:bg-mistral-cream text-mistral-slate transition">
                 Tüm Sezonu İzlendi İşaretle
               </button>
             </div>
