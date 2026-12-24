@@ -8,7 +8,93 @@ if (typeof window.saveAppUserData !== 'function') window.saveAppUserData = async
   return window.VibeRuntime ? window.VibeRuntime.storage.set(aid, k, v) : false;
 };
 
-const STORAGE_KEY = 'vibe_w…hlist';
+const STORAGE_KEY = 'vibe_watchlist';
+function isDiziStandalone() {
+  if (typeof window !== 'undefined' && window.__VIBE_STANDALONE__ === true) return true;
+  if (typeof window !== 'undefined' && window.VibeRuntime && window.VibeRuntime.isStandalone === true) return true;
+  try {
+    const h = (window.location && window.location.hostname) || '';
+    const p = (window.location && window.location.protocol) || '';
+    return p === 'file:' || h.endsWith('.github.io');
+  } catch (_) { return false; }
+}
+
+async function fetchImdbMeta(imdbId) {
+  const cleanId = String(imdbId || '').toLowerCase();
+  if (!isDiziStandalone()) {
+    const res = await fetch(`/api/dizi/imdb?id=${encodeURIComponent(cleanId)}`);
+    return await res.json();
+  }
+  let meta = null;
+  let type = 'series';
+  try {
+    const sRes = await fetch(`https://v3-cinemeta.strem.io/meta/series/${encodeURIComponent(cleanId)}.json`);
+    if (sRes.ok) {
+      const sData = await sRes.json();
+      if (sData && sData.meta && sData.meta.name) { meta = sData.meta; type = 'series'; }
+    }
+  } catch (_) {}
+  if (!meta) {
+    try {
+      const mRes = await fetch(`https://v3-cinemeta.strem.io/meta/movie/${encodeURIComponent(cleanId)}.json`);
+      if (mRes.ok) {
+        const mData = await mRes.json();
+        if (mData && mData.meta && mData.meta.name) { meta = mData.meta; type = 'movie'; }
+      }
+    } catch (_) {}
+  }
+  let tvmEpisodes = null;
+  try {
+    const tvmRes = await fetch(`https://api.tvmaze.com/lookup/shows?imdb=${encodeURIComponent(cleanId)}`);
+    if (tvmRes.ok) {
+      const tvmShow = await tvmRes.json();
+      if (tvmShow && tvmShow.id) {
+        if (!meta) {
+          meta = {
+            name: tvmShow.name,
+            imdbRating: tvmShow.rating?.average?.toString() || '8.0',
+            releaseInfo: tvmShow.premiered ? tvmShow.premiered.substring(0, 4) : '',
+            poster: tvmShow.image?.original || tvmShow.image?.medium,
+            genre: tvmShow.genres || [],
+            description: tvmShow.summary ? tvmShow.summary.replace(/<[^>]*>?/gm, '') : ''
+          };
+        }
+        const epRes = await fetch(`https://api.tvmaze.com/shows/${encodeURIComponent(tvmShow.id)}/episodes`);
+        if (epRes.ok) {
+          const epData = await epRes.json();
+          if (Array.isArray(epData)) {
+            tvmEpisodes = epData.map(e => ({ season: e.season, number: e.number, title: e.name, released: e.airdate || '' }));
+          }
+        }
+      }
+    }
+  } catch (_) {}
+  if (!meta) return { success: false, error: 'IMDb kaydı bulunamadı' };
+  let episodes = [];
+  if (tvmEpisodes && tvmEpisodes.length > 0) {
+    episodes = tvmEpisodes;
+  } else if (Array.isArray(meta.videos) && meta.videos.length > 0) {
+    episodes = meta.videos.map(v => ({
+      season: v.season,
+      number: v.number || v.episode,
+      title: v.title || v.name || ('Bölüm ' + (v.number || v.episode)),
+      released: v.released ? String(v.released).substring(0, 10) : ''
+    }));
+  }
+  return {
+    success: true,
+    imdbId: cleanId,
+    title: meta.name,
+    type,
+    imdbRating: meta.imdbRating || '8.0',
+    year: meta.releaseInfo || meta.year || '',
+    poster: meta.poster || 'https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?w=400&auto=format&fit=crop&q=80',
+    genres: meta.genre || [],
+    cast: meta.cast || [],
+    description: meta.description || '',
+    episodes
+  };
+}
 // XSS Prevention: HTML escape utility
 function escapeHtml(str) {
     return String(str ?? '')
@@ -69,7 +155,7 @@ function escapeHtml(str) {
           if (!raw) return;
 
           // IMDb ID ayıkla (tt1234567...)
-          const match = raw.match(/tt\\d{7,8}/i);
+          const match = raw.match(/tt\d{7,8}/i);
           if (!match) {
             showToast('Geçersiz IMDb linki. Lütfen içinde "tt..." olan bir link veya ID girin.');
             return;
@@ -88,8 +174,7 @@ function escapeHtml(str) {
             setButtonLoading('btn-imdb-add', false, "IMDb'den Çek & Ekle");
 
           try {
-            const res = await fetch(`/api/dizi/imdb?id=${imdbId}`);
-            const data = await res.json();
+            const data = await fetchImdbMeta(imdbId);
 
             if (!data.success || !data.title) {
               throw new Error('IMDb bilgisi alınamadı');
@@ -132,7 +217,7 @@ function escapeHtml(str) {
           const btn = document.getElementById(btnId);
           if (btn) {
             btn.disabled = loading;
-            btn.innerHTML = loading ? `${text}` : text;
+            window.vibeSetHTML(btn, loading ? `${text}` : text);
           }
         }
 
@@ -212,14 +297,14 @@ function escapeHtml(str) {
           const empty = document.getElementById('empty-state');
 
           if (!list || list.length === 0) {
-            grid.innerHTML = '';
+            grid.replaceChildren();
             empty.classList.remove('hidden');
             return;
           }
 
           empty.classList.add('hidden');
           window.__renderedList = list;
-          grid.innerHTML = list.map((show, idx) => {
+          window.vibeSetHTML(grid, list.map((show, idx) => {
             const inWatchlist = watchlist.find(w => w.id === show.id);
             const total = show.totalEpisodes || 1;
             const watched = show.watchedEpisodes ? show.watchedEpisodes.length : 0;
@@ -229,20 +314,20 @@ function escapeHtml(str) {
               <div class="show-card p-4 rounded-3xl bg-white border border-mistral-hairline hover:border-blue-500/50 transition-all duration-300 shadow-xl flex flex-col justify-between group">
                 <div>
                   <div class="relative w-full aspect-[2/3] rounded-2xl overflow-hidden mb-3 bg-white shadow-md">
-                    <img src="${show.poster}" alt="${show.title}" class="poster-zoom w-full h-full object-cover transition-transform duration-500">
+                    <img src="${/^https?:\/\//i.test(String(show.poster || '')) ? escapeHtml(show.poster) : ''}" alt="${escapeHtml(show.title)}" class="poster-zoom w-full h-full object-cover transition-transform duration-500">
                     <div class="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-lg bg-black/75 backdrop-blur-md text-amber-400 font-black text-xs font-mono flex items-center gap-1">
-                      <span><svg class="w-4 h-4 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span> ${show.imdbRating || '8.0'}
+                      <span><svg class="w-4 h-4 inline-block shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></span> ${escapeHtml(show.imdbRating || '8.0')}
                     </div>
                     <div class="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-lg bg-blue-600/80 text-white text-[10px] font-bold uppercase tracking-wider">
                       ${show.type === 'movie' ? 'Film' : 'Dizi'}
                     </div>
                   </div>
 
-                  <h3 class="font-bold text-sm text-mistral-ink group-hover:text-blue-400 transition truncate">${show.title}</h3>
+                  <h3 class="font-bold text-sm text-mistral-ink group-hover:text-blue-400 transition truncate">${escapeHtml(show.title)}</h3>
                   <div class="flex items-center gap-2 text-xs text-mistral-slate mt-0.5">
-                    <span>${show.year || '2024'}</span>
+                    <span>${escapeHtml(show.year || '2024')}</span>
                     <span>•</span>
-                    <span class="truncate">${show.genres ? show.genres.slice(0, 2).join(', ') : 'Drama'}</span>
+                    <span class="truncate">${escapeHtml(show.genres ? show.genres.slice(0, 2).join(', ') : 'Drama')}</span>
                   </div>
 
                   ${!isSearch ? `
@@ -253,7 +338,7 @@ function escapeHtml(str) {
                         <span class="text-blue-400 font-bold">%${pct}</span>
                       </div>
                       <div class="w-full h-1.5 rounded-full bg-white overflow-hidden">
-                        <div class="h-full bg-blue-500 rounded-full" style="width: ${pct}%;"></div>
+                        <div class="h-full bg-blue-500 rounded-full" data-vibe-w="${pct}%"></div>
                       </div>
                     </div>
                   ` : ''}
@@ -261,11 +346,11 @@ function escapeHtml(str) {
 
                 <div class="pt-3 border-t border-mistral-hairline flex items-center justify-between mt-3">
                   ${isSearch ? `
-                    <button data-vibe-onclick="addSearchResultByRenderedIdx|t:idx"" class="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition flex items-center justify-center gap-1.5">
+                    <button data-vibe-onclick="addSearchResultByRenderedIdx|n:${idx}" class="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-bold transition flex items-center justify-center gap-1.5">
                       <span>+</span> İzleme Listeme Ekle
                     </button>
                   ` : `
-                    <button data-vibe-onclick="openTrackerModal|t:${show.id} class="text-xs text-blue-400 hover:text-blue-300 font-bold transition">
+                    <button data-vibe-onclick="openTrackerModal|t:${escapeHtml(show.id)}" class="text-xs text-blue-400 hover:text-blue-300 font-bold transition">
                       Bölüm Takibi &rarr;
                     </button>
                     <span class="text-[11px] px-2 py-0.5 rounded-md font-semibold ${show.status === 'watching' ? 'bg-blue-500/20 text-blue-300' : (show.status === 'completed' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-mistral-cream text-mistral-slate')}">
@@ -275,7 +360,7 @@ function escapeHtml(str) {
                 </div>
               </div>
             `;
-          }).join('');
+          }).join(''));
         }
 
         // İndeks-tabanlı güvenli ekleme (apostroflu dizi adları HTML'i kıramaz)
@@ -317,7 +402,7 @@ function escapeHtml(str) {
 
           currentModalShow = show;
 
-          document.getElementById('modal-poster-img').src = show.poster;
+          document.getElementById('modal-poster-img').src = /^https?:\/\//i.test(String(show.poster || '')) ? show.poster : '';
           document.getElementById('modal-title').innerText = show.title;
           document.getElementById('modal-genres').innerText = show.genres ? show.genres.join(', ') : '';
           document.getElementById('modal-imdb-badge').innerText = '' + (show.imdbRating || '8.0');
@@ -329,8 +414,7 @@ function escapeHtml(str) {
           // Eğer bölümler henüz çekilmediyse arka planda tamamla
           if (!show.episodes || show.episodes.length === 0) {
             try {
-              const res = await fetch(`/api/dizi/imdb?id=${show.id}`);
-              const data = await res.json();
+              const data = await fetchImdbMeta(show.id);
               if (data.episodes && data.episodes.length > 0) {
                 show.episodes = data.episodes;
                 show.totalEpisodes = data.episodes.length;
@@ -362,11 +446,11 @@ function escapeHtml(str) {
 
           // Sezon sekmeleri
           const tabsBox = document.getElementById('modal-seasons-tabs');
-          tabsBox.innerHTML = seasons.map(sn => `
-            <button data-vibe-onclick="switchModalSeason|t:sn" class="px-3 py-1.5 rounded-xl text-xs font-bold ${sn === activeModalSeason ? 'bg-blue-600 text-white' : 'bg-white text-mistral-slate hover:text-mistral-ink'} transition">
+          window.vibeSetHTML(tabsBox, seasons.map(sn => `
+            <button data-vibe-onclick="switchModalSeason|n:${sn}" class="px-3 py-1.5 rounded-xl text-xs font-bold ${sn === activeModalSeason ? 'bg-blue-600 text-white' : 'bg-white text-mistral-slate hover:text-mistral-ink'} transition">
               Sezon ${sn}
             </button>
-          `).join('');
+          `).join(''));
 
           // Seçili sezonun bölümleri
           const epListBox = document.getElementById('modal-episodes-list');
@@ -382,17 +466,17 @@ function escapeHtml(str) {
             }));
           }
 
-          epListBox.innerHTML = seasonEpisodes.map(ep => {
+          window.vibeSetHTML(epListBox, seasonEpisodes.map(ep => {
             const epCode = `s${ep.season}e${ep.number}`;
             const isWatched = (currentModalShow.watchedEpisodes || []).includes(epCode);
 
             return `
-              <div class="episode-row p-3 rounded-xl bg-white border border-mistral-hairline flex items-center justify-between transition cursor-pointer" data-vibe-onclick="toggleEpisodeWatch|t:${epCode}>
+              <div class="episode-row p-3 rounded-xl bg-white border border-mistral-hairline flex items-center justify-between transition cursor-pointer" data-vibe-onclick="toggleEpisodeWatch|${window.vibeEncodeToken(epCode)}">
                 <div class="flex items-center gap-3">
                   <input type="checkbox" ${isWatched ? 'checked' : ''} class="w-4 h-4 rounded bg-white border-mistral-hairline text-blue-600 focus:ring-0 cursor-pointer pointer-events-none">
                   <div>
                     <span class="font-mono text-xs text-blue-400 font-bold mr-1">S${ep.season}E${ep.number}</span>
-                    <span class="text-xs font-semibold ${isWatched ? 'text-mistral-slate line-through' : 'text-mistral-ink'}">${ep.title || 'Bölüm ' + ep.number}</span>
+                    <span class="text-xs font-semibold ${isWatched ? 'text-mistral-slate line-through' : 'text-mistral-ink'}">${escapeHtml(ep.title || 'Bölüm ' + ep.number)}</span>
                   </div>
                 </div>
                 <div class="text-[11px] text-mistral-stone font-mono">
@@ -400,7 +484,7 @@ function escapeHtml(str) {
                 </div>
               </div>
             `;
-          }).join('');
+          }).join(''));
         }
 
         function switchModalSeason(sn) {
@@ -476,9 +560,9 @@ function escapeHtml(str) {
           showToast('Puanınız kaydedildi.');
         }
 
-        function removeShowFromWatchlist() {
+        async function removeShowFromWatchlist() {
           if (!currentModalShow) return;
-          if (!confirm(`"${currentModalShow.title}" yapımını izleme listenizden silmek istediğinize emin misiniz?`)) return;
+          if (!(await window.VibeRuntime.confirm(`"${currentModalShow.title}" yapımını izleme listenizden silmek istediğinize emin misiniz?`, { title: 'Listeden Çıkar', confirmLabel: 'Sil' }))) return;
 
           watchlist = watchlist.filter(s => s.id !== currentModalShow.id);
           saveWatchlist();
@@ -529,7 +613,7 @@ function escapeHtml(str) {
           if (show) {
             spin.classList.remove('hidden');
             if (text) txt.innerText = text;
-            document.getElementById('shows-grid').innerHTML = '';
+            document.getElementById('shows-grid').replaceChildren();
           } else {
             spin.classList.add('hidden');
           }

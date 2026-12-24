@@ -36,3 +36,7 @@ Daha fazla açık kaynak mikro uygulama için [GitHub profilimi](https://github.
 ## 🧩 Proje Hakkında
 
 Bu uygulama, [VibeCodedApps](https://github.com/melihkarasu/VibeCodedApps) mikro uygulama koleksiyonunun bir parçası olarak üretilmiş açık kaynak standalone sürümdür.
+
+## Lisans
+
+Bu proje [MIT Lisansı](LICENSE) altında açık kaynak olarak paylaşılmıştır.

@@ -21,18 +21,34 @@
 
   var isStandalone = detectStandalone();
 
-  // Standalone & Monorepo ortak <wa-icon> Custom Element desteği
+  // Standalone & Monorepo ortak <wa-icon> Custom Element desteği (Font Awesome CDN bağımlılığı olmadan inline SVG)
   try {
     if (typeof customElements !== 'undefined' && !customElements.get('wa-icon')) {
       customElements.define('wa-icon', class extends HTMLElement {
         connectedCallback() {
-          var name = this.getAttribute('name');
+          var name = (this.getAttribute('name') || '').trim();
           this.style.display = 'inline-flex';
           this.style.alignItems = 'center';
           this.style.justifyContent = 'center';
           this.style.lineHeight = '1';
-          if (!this.innerHTML.trim() && name && /^[a-z0-9-]+$/i.test(name)) {
-            this.innerHTML = '<i class="fa-solid fa-' + name + '"></i>';
+          if (!this.firstChild && name && /^[a-z0-9-]+$/i.test(name)) {
+            var ns = 'http://www.w3.org/2000/svg';
+            var svg = document.createElementNS(ns, 'svg');
+            svg.setAttribute('viewBox', '0 0 24 24');
+            svg.setAttribute('fill', 'none');
+            svg.setAttribute('stroke', 'currentColor');
+            svg.setAttribute('stroke-width', '2');
+            svg.setAttribute('stroke-linecap', 'round');
+            svg.setAttribute('stroke-linejoin', 'round');
+            svg.setAttribute('width', '16');
+            svg.setAttribute('height', '16');
+            svg.setAttribute('aria-hidden', 'true');
+            var circle = document.createElementNS(ns, 'circle');
+            circle.setAttribute('cx', '12');
+            circle.setAttribute('cy', '12');
+            circle.setAttribute('r', '9');
+            svg.appendChild(circle);
+            this.appendChild(svg);
           }
         }
       });
@@ -206,57 +222,122 @@
     };
   }
 
-  function sanitizeFragment(htmlString, options) {
-    var opts = options || {};
+  function isDangerousUrlAttr(val) {
+    var normalized = String(val || '').replace(/[\u0000-\u0020]+/g, '').toLowerCase();
+    return normalized.indexOf('javascript:') === 0 ||
+      normalized.indexOf('vbscript:') === 0 ||
+      normalized.indexOf('data:text/html') === 0 ||
+      normalized.indexOf('data:image/svg+xml') === 0 ||
+      normalized.indexOf('data:application/') === 0;
+  }
+
+  var SAFE_WIDTH_RE = /^\d+(?:\.\d+)?(?:%|px|rem|em)$/;
+  var SAFE_COLOR_RE = /^(?:#[0-9a-f]{3,8}|rgba?\([0-9.,\s%]+\)|white|black|transparent|inherit)$/i;
+  var SAFE_BG_RE = /^(?:#[0-9a-f]{3,8}|rgba?\([0-9.,\s%]+\)|linear-gradient\([a-z0-9#%,.\s()-]+\)|white|black|transparent)$/i;
+  var SAFE_VT_RE = /^[a-z0-9_-]+$/i;
+
+  function applySafeStyles(root) {
+    if (!root || typeof root.querySelectorAll !== 'function') return;
+    var targets = [];
+    if (root.nodeType === 1) targets.push(root);
+    root.querySelectorAll('[data-vibe-w],[data-vibe-bg],[data-vibe-color],[data-vibe-border-color],[data-vibe-vt-name]').forEach(function (el) {
+      targets.push(el);
+    });
+    for (var i = 0; i < targets.length; i += 1) {
+      var el = targets[i];
+      var w = el.getAttribute('data-vibe-w');
+      if (w && SAFE_WIDTH_RE.test(w.trim())) el.style.width = w.trim();
+      var bg = el.getAttribute('data-vibe-bg');
+      if (bg && SAFE_BG_RE.test(bg.trim())) el.style.background = bg.trim();
+      var col = el.getAttribute('data-vibe-color');
+      if (col && SAFE_COLOR_RE.test(col.trim())) el.style.color = col.trim();
+      var bc = el.getAttribute('data-vibe-border-color');
+      if (bc && SAFE_COLOR_RE.test(bc.trim())) el.style.borderColor = bc.trim();
+      var vt = el.getAttribute('data-vibe-vt-name');
+      if (vt && SAFE_VT_RE.test(vt.trim())) {
+        el.style.viewTransitionName = vt.trim();
+        el.style.viewTransitionClass = 'vibe-vt-card';
+      }
+    }
+  }
+  if (typeof global.vibeApplySafeStyles !== 'function') {
+    global.vibeApplySafeStyles = applySafeStyles;
+  }
+
+  function sanitizeContainer(htmlString, targetEl) {
     var raw = String(htmlString == null ? '' : htmlString);
-    // Use DOMParser instead of innerHTML to avoid DOM XSS sink detection
-    // This is safe: DOMParser.parseFromString doesn't execute scripts
-    var parser = new DOMParser();
-    var tpl = parser.parseFromString(raw, 'text/html');
-    tpl.querySelectorAll('script, iframe, object, embed').forEach(function (n) { n.remove(); });
-    var allowUIHandlers = opts.allowUIHandlers === true;
-    var safeHandlerPattern = /^[a-zA-Z0-9_$.]+\([^<>]*\);?$/;
-    tpl.content.querySelectorAll('*').forEach(function (node) {
+    var tag = targetEl && targetEl.tagName ? targetEl.tagName.toUpperCase() : '';
+    var isSvgCtx = !!(targetEl && targetEl.namespaceURI === 'http://www.w3.org/2000/svg');
+    var wrapped = raw;
+    var selector = null;
+    if (tag === 'TBODY' || tag === 'THEAD' || tag === 'TFOOT') {
+      wrapped = '<table><tbody>' + raw + '</tbody></table>';
+      selector = 'tbody';
+    } else if (tag === 'TABLE') {
+      wrapped = '<table>' + raw + '</table>';
+      selector = 'table';
+    } else if (tag === 'TR') {
+      wrapped = '<table><tbody><tr>' + raw + '</tr></tbody></table>';
+      selector = 'tr';
+    } else if (tag === 'SELECT' || tag === 'OPTGROUP') {
+      wrapped = '<select>' + raw + '</select>';
+      selector = 'select';
+    } else if (isSvgCtx) {
+      wrapped = '<svg xmlns="http://www.w3.org/2000/svg">' + raw + '</svg>';
+      selector = 'svg';
+    }
+    var doc = new DOMParser().parseFromString(wrapped, 'text/html');
+    var container = (selector ? doc.querySelector(selector) : null) || doc.body;
+    if (!container) return doc.body;
+    container.querySelectorAll('script, iframe, object, embed, base, meta, style, link, template, foreignobject, animate, animatetransform, animatemotion, set, handler').forEach(function (n) { n.remove(); });
+    container.querySelectorAll('*').forEach(function (node) {
+      var nodeTag = node.tagName ? node.tagName.toLowerCase() : '';
       var attrs = Array.prototype.slice.call(node.attributes || []);
       for (var i = 0; i < attrs.length; i += 1) {
         var name = attrs[i].name.toLowerCase();
         var val = (attrs[i].value || '').trim();
-        var valLower = val.toLowerCase();
-        if ((name === 'href' || name === 'src' || name === 'xlink:href' || name === 'action' || name === 'formaction') && (valLower.indexOf('javascript:') === 0 || valLower.indexOf('data:text/html') === 0)) {
+        if (name.indexOf('on') === 0 || name === 'srcdoc' || name === 'srcset' || name === 'style') {
           node.removeAttribute(attrs[i].name);
-        } else if (name.indexOf('on') === 0) {
-          if (!allowUIHandlers || !safeHandlerPattern.test(val) || /alert\s*\(|eval\s*\(|Function\s*\(|document\.cookie|fetch\s*\(/i.test(val)) {
+        } else if (name === 'href' || name === 'src' || name === 'xlink:href' || name === 'action' || name === 'formaction' || name === 'poster' || name === 'background') {
+          if (nodeTag === 'use') {
+            if (val.indexOf('#') !== 0) node.removeAttribute(attrs[i].name);
+          } else if (isDangerousUrlAttr(val)) {
             node.removeAttribute(attrs[i].name);
           }
         }
       }
     });
-    return tpl.body;
+    return container;
+  }
+
+  function sanitizeFragment(htmlString, targetEl) {
+    var container = sanitizeContainer(htmlString, targetEl);
+    var frag = document.createDocumentFragment();
+    while (container && container.firstChild) {
+      frag.appendChild(document.adoptNode(container.firstChild));
+    }
+    global.vibeApplySafeStyles(frag);
+    return frag;
   }
 
   if (typeof global.vibeSetHTML !== 'function') {
     global.vibeSetHTML = function (el, htmlString, options) {
       if (!el) return;
-      var opts = options || {};
       var raw = String(htmlString == null ? '' : htmlString);
-      if (!opts.allowUIHandlers && typeof el.setHTML === 'function') {
-        el.setHTML(raw);
-        return;
-      }
-      el.replaceChildren(sanitizeFragment(raw, opts));
+      el.replaceChildren(sanitizeFragment(raw, el));
     };
   }
 
   if (typeof global.vibeAppendHTML !== 'function') {
-    global.vibeAppendHTML = function (el, htmlString, options) {
+    global.vibeAppendHTML = function (el, htmlString) {
       if (!el) return;
-      el.appendChild(sanitizeFragment(htmlString, options));
+      el.appendChild(sanitizeFragment(htmlString, el));
     };
   }
 
 
   // -------------------------------------------------------------
-  // 4.5. Runtime DOM XSS Sink Guard (Element.prototype.innerHTML & Trusted Types)
+  // 4.5. Runtime DOM XSS Sink Guard (Element.prototype.innerHTML & DOMParser)
   // -------------------------------------------------------------
   (function installDomXssSinkGuard() {
     if (global.__VIBE_DOM_SINK_GUARD__) return;
@@ -267,32 +348,11 @@
       if (desc && typeof desc.set === 'function' && typeof desc.get === 'function') {
         var nativeSet = desc.set;
         var nativeGet = desc.get;
-        global.vibeSanitizeHTML = function (htmlString) {
+        global.vibeSanitizeHTML = function (htmlString, targetEl) {
           var raw = String(htmlString == null ? '' : htmlString);
           if (!raw || raw.indexOf('<') === -1) return raw;
-          if (!/<\s*(?:script|iframe|object|embed)\b|on[a-z]+\s*=|javascript\s*:|data\s*:\s*text\/html/i.test(raw)) {
-            return raw;
-          }
-          var tpl = document.createElement('template');
-          nativeSet.call(tpl, raw);
-          tpl.content.querySelectorAll('script, iframe, object, embed').forEach(function (n) { n.remove(); });
-          var safeHandler = /^[a-zA-Z0-9_$.]+\([^<>]*\);?$/;
-          tpl.content.querySelectorAll('*').forEach(function (node) {
-            var attrs = Array.prototype.slice.call(node.attributes || []);
-            for (var i = 0; i < attrs.length; i += 1) {
-              var name = attrs[i].name.toLowerCase();
-              var val = (attrs[i].value || '').trim();
-              var valLower = val.toLowerCase();
-              if ((name === 'href' || name === 'src' || name === 'xlink:href' || name === 'action' || name === 'formaction') && (valLower.indexOf('javascript:') === 0 || valLower.indexOf('data:text/html') === 0)) {
-                node.removeAttribute(attrs[i].name);
-              } else if (name.indexOf('on') === 0) {
-                if (!safeHandler.test(val) || /alert\s*\(|eval\s*\(|Function\s*\(|document\.cookie|fetch\s*\(|XMLHttpRequest/i.test(val)) {
-                  node.removeAttribute(attrs[i].name);
-                }
-              }
-            }
-          });
-          return nativeGet.call(tpl);
+          var container = sanitizeContainer(raw, targetEl);
+          return nativeGet.call(container);
         };
         Object.defineProperty(proto, 'innerHTML', {
           configurable: true,
@@ -305,15 +365,217 @@
               nativeSet.call(this, val);
               return;
             }
-            nativeSet.call(this, global.vibeSanitizeHTML(val));
+            nativeSet.call(this, global.vibeSanitizeHTML(val, this));
+            global.vibeApplySafeStyles(this);
           }
         });
       }
     } catch (_) {}
   })();
 
+  function encodeToken(str) {
+    var input = String(str == null ? '' : str);
+    try {
+      var bytes = new TextEncoder().encode(input);
+      var bin = '';
+      for (var i = 0; i < bytes.length; i += 1) {
+        bin += String.fromCharCode(bytes[i]);
+      }
+      return 's:' + btoa(bin);
+    } catch (_) {
+      return 's:' + btoa(unescape(encodeURIComponent(input)));
+    }
+  }
+
+  function bindDialogLightDismiss(dialog) {
+    if (!dialog || dialog._vibeConfirmDismissBound) return;
+    if (typeof HTMLDialogElement !== 'undefined' && 'closedBy' in HTMLDialogElement.prototype) return;
+    dialog._vibeConfirmDismissBound = true;
+    var outside = function (e) {
+      var r = dialog.getBoundingClientRect();
+      return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+    };
+    var pressedOutside = false;
+    dialog.addEventListener('pointerdown', function (e) { pressedOutside = outside(e); });
+    dialog.addEventListener('pointerup', function (e) { if (pressedOutside && outside(e)) dialog.close(); });
+  }
+
+  function confirmDialog(message, opts) {
+    var options = opts || {};
+    var title = options.title || 'İşlemi Onayla';
+    var confirmLabel = options.confirmLabel || 'Onayla';
+    var cancelLabel = options.cancelLabel || 'Vazgeç';
+    var destructive = options.destructive !== false;
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+      return Promise.resolve(typeof global.confirm === 'function' ? global.confirm(String(message || '')) : false);
+    }
+    var dlg = document.getElementById('vibe-confirm-dialog');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'vibe-confirm-dialog';
+      dlg.className = 'vibe-dialog vibe-confirm-dialog';
+      dlg.setAttribute('aria-labelledby', 'vibe-confirm-title');
+      dlg.setAttribute('closedby', 'any');
+
+      var form = document.createElement('form');
+      form.method = 'dialog';
+      form.className = 'vibe-confirm-body';
+
+      var h1 = document.createElement('h1');
+      h1.id = 'vibe-confirm-title';
+      h1.className = 'vibe-confirm-title';
+
+      var p = document.createElement('p');
+      p.id = 'vibe-confirm-message';
+      p.className = 'vibe-confirm-message';
+
+      var actions = document.createElement('div');
+      actions.className = 'vibe-confirm-actions';
+
+      var cancelBtn = document.createElement('button');
+      cancelBtn.type = 'submit';
+      cancelBtn.value = 'cancel';
+      cancelBtn.id = 'vibe-confirm-cancel';
+      cancelBtn.className = 'vibe-confirm-btn vibe-confirm-btn-cancel';
+      cancelBtn.setAttribute('autofocus', '');
+
+      var okBtn = document.createElement('button');
+      okBtn.type = 'submit';
+      okBtn.value = 'confirm';
+      okBtn.id = 'vibe-confirm-ok';
+      okBtn.className = 'vibe-confirm-btn vibe-confirm-btn-danger';
+
+      actions.appendChild(cancelBtn);
+      actions.appendChild(okBtn);
+      form.appendChild(h1);
+      form.appendChild(p);
+      form.appendChild(actions);
+      dlg.appendChild(form);
+      document.body.appendChild(dlg);
+    }
+    if (typeof dlg.showModal !== 'function') {
+      return Promise.resolve(typeof global.confirm === 'function' ? global.confirm(String(message || '')) : false);
+    }
+    var titleEl = document.getElementById('vibe-confirm-title');
+    var msgEl = document.getElementById('vibe-confirm-message');
+    var cancelEl = document.getElementById('vibe-confirm-cancel');
+    var okEl = document.getElementById('vibe-confirm-ok');
+    if (titleEl) titleEl.textContent = String(title);
+    if (msgEl) msgEl.textContent = String(message || '');
+    if (cancelEl) cancelEl.textContent = String(cancelLabel);
+    if (okEl) {
+      okEl.textContent = String(confirmLabel);
+      okEl.className = destructive
+        ? 'vibe-confirm-btn vibe-confirm-btn-danger'
+        : 'vibe-confirm-btn vibe-confirm-btn-primary';
+    }
+    bindDialogLightDismiss(dlg);
+    dlg.returnValue = '';
+    return new Promise(function (resolve) {
+      dlg.addEventListener('close', function () {
+        var rv = dlg.returnValue;
+        dlg.returnValue = '';
+        resolve(rv === 'confirm');
+      }, { once: true });
+      dlg.showModal();
+    });
+  }
+
+  function promptDialog(message, defaultValue, opts) {
+    var options = opts || {};
+    var title = options.title || 'Bilgi Girişi';
+    var confirmLabel = options.confirmLabel || 'Kaydet';
+    var cancelLabel = options.cancelLabel || 'Vazgeç';
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') {
+      return Promise.resolve(typeof global.prompt === 'function' ? global.prompt(String(message || ''), defaultValue || '') : null);
+    }
+    var dlg = document.getElementById('vibe-prompt-dialog');
+    if (!dlg) {
+      dlg = document.createElement('dialog');
+      dlg.id = 'vibe-prompt-dialog';
+      dlg.className = 'vibe-dialog vibe-confirm-dialog';
+      dlg.setAttribute('aria-labelledby', 'vibe-prompt-title');
+      dlg.setAttribute('closedby', 'any');
+
+      var form = document.createElement('form');
+      form.method = 'dialog';
+      form.className = 'vibe-confirm-body';
+
+      var h1 = document.createElement('h1');
+      h1.id = 'vibe-prompt-title';
+      h1.className = 'vibe-confirm-title';
+
+      var p = document.createElement('p');
+      p.id = 'vibe-prompt-message';
+      p.className = 'vibe-confirm-message';
+
+      var input = document.createElement('input');
+      input.type = 'text';
+      input.id = 'vibe-prompt-input';
+      input.className = 'w-full mt-3 px-3 py-2 rounded-xl bg-white border border-mistral-hairline text-sm text-mistral-ink focus:outline-none';
+      input.setAttribute('autofocus', '');
+      input.setAttribute('required', '');
+
+      var actions = document.createElement('div');
+      actions.className = 'vibe-confirm-actions';
+
+      var cancelBtn = document.createElement('button');
+      cancelBtn.type = 'submit';
+      cancelBtn.value = 'cancel';
+      cancelBtn.setAttribute('formnovalidate', '');
+      cancelBtn.className = 'vibe-confirm-btn vibe-confirm-btn-cancel';
+      cancelBtn.textContent = cancelLabel;
+
+      var okBtn = document.createElement('button');
+      okBtn.type = 'submit';
+      okBtn.value = 'confirm';
+      okBtn.id = 'vibe-prompt-ok';
+      okBtn.className = 'vibe-confirm-btn vibe-confirm-btn-primary';
+      okBtn.textContent = confirmLabel;
+
+      actions.appendChild(cancelBtn);
+      actions.appendChild(okBtn);
+      form.appendChild(h1);
+      form.appendChild(p);
+      form.appendChild(input);
+      form.appendChild(actions);
+      dlg.appendChild(form);
+      document.body.appendChild(dlg);
+    }
+    if (typeof dlg.showModal !== 'function') {
+      return Promise.resolve(typeof global.prompt === 'function' ? global.prompt(String(message || ''), defaultValue || '') : null);
+    }
+    var titleEl = document.getElementById('vibe-prompt-title');
+    var msgEl = document.getElementById('vibe-prompt-message');
+    var inputEl = document.getElementById('vibe-prompt-input');
+    var okEl = document.getElementById('vibe-prompt-ok');
+    if (titleEl) titleEl.textContent = String(title);
+    if (msgEl) msgEl.textContent = String(message || '');
+    if (inputEl) inputEl.value = String(defaultValue == null ? '' : defaultValue);
+    if (okEl) okEl.textContent = String(confirmLabel);
+    bindDialogLightDismiss(dlg);
+    dlg.returnValue = '';
+    return new Promise(function (resolve) {
+      dlg.addEventListener('close', function () {
+        var rv = dlg.returnValue;
+        dlg.returnValue = '';
+        if (rv === 'confirm' && inputEl) {
+          var v = inputEl.value.trim();
+          resolve(v || null);
+        } else {
+          resolve(null);
+        }
+      }, { once: true });
+      dlg.showModal();
+    });
+  }
+
+  global.vibeEncodeToken = encodeToken;
+  global.vibeConfirm = confirmDialog;
+  global.vibePrompt = promptDialog;
+
   global.VibeRuntime = {
-    version: '1.2.0',
+    version: '1.3.0',
     mode: isStandalone ? 'standalone' : 'monorepo',
     isStandalone: isStandalone,
     isMonorepo: !isStandalone,
@@ -324,6 +586,9 @@
     copyToClipboard: function (t, m) { return global.safeCopyToClipboard(t, m); },
     setHTML: function (el, h) { return global.vibeSetHTML(el, h); },
     appendHTML: function (el, h) { return global.vibeAppendHTML(el, h); },
+    encodeToken: encodeToken,
+    confirm: confirmDialog,
+    prompt: promptDialog,
     storage: storage
   };
 
@@ -354,9 +619,25 @@
     return token;
   }
 
+  var DELEGATE_BLOCKLIST = new Set([
+    'eval', 'Function', 'fetch', 'XMLHttpRequest', 'open', 'alert', 'confirm', 'prompt',
+    'setTimeout', 'setInterval', 'postMessage', 'saveAppUserData', 'syncAppUserData',
+    'logout', 'vibeSetHTML', 'vibeAppendHTML', 'vibeSanitizeHTML', 'importScripts',
+    'navigator', 'location', 'history'
+  ]);
+
   function resolveFn(name) {
+    if (typeof name !== 'string' || !/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(name)) return null;
+    if (DELEGATE_BLOCKLIST.has(name)) return null;
+    if (!Object.prototype.hasOwnProperty.call(global, name)) return null;
     var fn = global[name];
-    return typeof fn === 'function' ? fn : null;
+    if (typeof fn !== 'function') return null;
+    try {
+      if (/\[native code\]/.test(Function.prototype.toString.call(fn))) return null;
+    } catch (_) {
+      return null;
+    }
+    return fn;
   }
 
   function runPayload(el, evt, payload) {

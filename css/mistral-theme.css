@@ -783,6 +783,92 @@ html:has(dialog:modal) {
   overflow: clip;
 }
 
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+dialog.vibe-confirm-dialog {
+  width: min(26rem, calc(100% - 2rem));
+  margin: auto;
+  padding: 0;
+  border-radius: 1rem;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  color: #0F172A;
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.25);
+}
+
+.vibe-confirm-body {
+  padding: 1.5rem;
+}
+
+.vibe-confirm-title {
+  font-family: 'Newsreader', Georgia, serif;
+  font-size: 1.125rem;
+  font-weight: 700;
+  color: #0F172A;
+  margin: 0;
+}
+
+.vibe-confirm-message {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: #475569;
+  margin: 0.625rem 0 0;
+}
+
+.vibe-confirm-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+}
+
+.vibe-confirm-btn {
+  padding: 0.5rem 0.95rem;
+  border-radius: 0.65rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.vibe-confirm-btn-cancel {
+  background: #FFFFFF;
+  color: #475569;
+  border: 1px solid #CBD5E1;
+}
+
+.vibe-confirm-btn-cancel:hover {
+  background: #F8FAFC;
+  color: #0F172A;
+}
+
+.vibe-confirm-btn-danger {
+  background: #E11D48;
+  color: #FFFFFF;
+  border: 1px solid #BE123C;
+}
+
+.vibe-confirm-btn-danger:hover {
+  background: #BE123C;
+}
+
+.vibe-confirm-btn-primary {
+  background: #FA520F;
+  color: #FFFFFF;
+  border: 1px solid #CC3A05;
+}
+
+.vibe-confirm-btn-primary:hover {
+  background: #E04406;
+}
+
 /* 9.4 Intrinsic Size Animations for <details> Accordions */
 details {
   overflow: clip;
@@ -889,4 +975,124 @@ table.vibe-responsive-table thead th,
 .vibe-accordion-card .accordion-content {
   padding-top: 1.25rem !important;
   padding-bottom: 1.5rem !important;
+}
+
+.vitrin-filtered #section-favorites,
+.vitrin-filtered #section-developer-recommendations {
+  display: none !important;
+}
+
+/* Admin Paneli Stilleri */
+.admin-cat-card { cursor: grab; }
+.admin-cat-card:active { cursor: grabbing; }
+.admin-cat-card.border-dashed { border-style: dashed !important; }
+.admin-app-item { cursor: grab; }
+.admin-app-item:active { cursor: grabbing; }
+.admin-app-item.border-dashed { border-style: dashed !important; }
+.admin-tab-btn.active {
+  background-color: #fa520f;
+  color: white;
+  border-color: #fa520f;
+}
+
+/* CSP Strict Utility Classes (No inline style attributes or tags) */
+.vibe-btn-cookie-white {
+  background: #FFFFFF !important;
+  color: #0F172A !important;
+  border: 1px solid #CBD5E1 !important;
+}
+.vibe-btn-cookie-dark {
+  background: #1E293B !important;
+  color: #FFFFFF !important;
+  border: 1px solid #0F172A !important;
+}
+.vibe-btn-cookie-prefs {
+  background: #FFF7ED !important;
+  color: #EA580C !important;
+  border: 1px solid #FDBA74 !important;
+  font-weight: 600 !important;
+}
+.vibe-badge-cookie-always {
+  background: #FFF7ED !important;
+  color: #EA580C !important;
+  border: 1px solid #FED7AA !important;
+}
+.vibe-btn-cookie-lg {
+  padding: 0.625rem 1.25rem;
+  font-size: 0.875rem;
+}
+
+.vibe-hero-scrim {
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.6), transparent 70%);
+}
+.vibe-hero-shadow {
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.45);
+}
+
+.qr-preset-cyberpunk { background-image: linear-gradient(135deg, #14b8a6, #6366f1); }
+.qr-preset-sunset { background-image: linear-gradient(135deg, #f97316, #ec4899); }
+.qr-preset-emerald { background-image: linear-gradient(135deg, #10b981, #06b6d4); }
+.qr-preset-royal { background-image: linear-gradient(135deg, #8b5cf6, #3b82f6); }
+.qr-preset-amber { background-image: linear-gradient(135deg, #eab308, #ef4444); }
+.qr-preset-mono { background-color: #0f172a; }
+
+.vibe-w-0 { width: 0%; }
+.vibe-w-20 { width: 20%; }
+.vibe-min-h-190 { min-height: 190px; }
+
+.col-w-65 { width: 65px; }
+.col-w-72 { width: 72px; }
+.col-w-80 { width: 80px; }
+.col-w-82 { width: 82px; }
+.col-w-85 { width: 85px; }
+.col-w-90 { width: 90px; }
+.col-w-95 { width: 95px; }
+.col-w-98 { width: 98px; }
+.col-w-100 { width: 100px; }
+.col-w-145 { width: 145px; }
+.col-w-150 { width: 150px; }
+.col-w-155 { width: 155px; }
+.col-w-18p { width: 18%; }
+.col-w-19p { width: 19%; }
+.col-w-24p { width: 24%; }
+.col-w-25p { width: 25%; }
+.col-w-34p { width: 34%; }
+.col-w-37p { width: 37%; }
+
+.bike-station-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-size: 9px;
+  font-weight: bold;
+}
+
+.vibe-map-pin-28 {
+  font-size: 28px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+  transform: translate(-14px, -14px);
+}
+.vibe-map-pin-26 {
+  font-size: 26px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+  transform: translate(-13px, -13px);
+}
+.vibe-map-pin-24 {
+  font-size: 24px;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+  transform: translate(-12px, -12px);
+}
+.vibe-popup-sub {
+  font-size: 11px;
+  color: #666;
+}
+.vibe-popup-desc {
+  font-size: 11px;
+  margin-top: 4px;
 }
