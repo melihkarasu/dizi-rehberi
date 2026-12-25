@@ -995,6 +995,93 @@ table.vibe-responsive-table thead th,
   border-color: #fa520f;
 }
 
+.admin-audit-table-wrap {
+  container-type: inline-size;
+  max-inline-size: 100%;
+  max-block-size: min(560px, 68vh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.admin-audit-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.admin-audit-table thead th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background-color: #FAF7F2;
+}
+
+@container (width < 720px) {
+  .admin-audit-table-wrap {
+    max-block-size: none;
+    overflow-x: hidden;
+  }
+
+  .admin-audit-table thead {
+    display: none;
+  }
+
+  .admin-audit-table,
+  .admin-audit-table tbody,
+  .admin-audit-table tr {
+    display: block;
+    width: 100%;
+  }
+
+  .admin-audit-table tbody tr {
+    padding: 0.75rem 0.875rem;
+    border-bottom: 1px solid #E8E3D9;
+    background: #FFFFFF;
+  }
+
+  .admin-audit-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .admin-audit-table tbody td[data-label] {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem;
+    width: 100%;
+    padding: 0.3rem 0;
+    white-space: normal;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-audit-table tbody td[data-label]::before {
+    content: attr(data-label);
+    font-weight: 600;
+    font-size: 11px;
+    color: #78716C;
+    text-align: left;
+    flex: 0 0 auto;
+  }
+
+  .admin-audit-table tbody td[data-label] > * {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .admin-audit-table tbody td[data-label] button {
+    text-align: right;
+  }
+
+  .admin-audit-table tbody td[colspan] {
+    display: block;
+    width: 100%;
+    text-align: center;
+  }
+}
+
 /* CSP Strict Utility Classes (No inline style attributes or tags) */
 .vibe-btn-cookie-white {
   background: #FFFFFF !important;

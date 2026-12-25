@@ -222,6 +222,25 @@
     };
   }
 
+  function isSafeSvgImageDataUrl(val) {
+    var raw = String(val || '').trim();
+    var m = raw.match(/^data:image\/svg\+xml(?:;(?:charset=utf-8|utf8|base64))?,([\s\S]+)$/i);
+    if (!m) return false;
+    var header = raw.slice(0, raw.indexOf(',')).toLowerCase();
+    var payload = m[1];
+    var decoded = '';
+    try {
+      decoded = header.indexOf(';base64') !== -1 ? atob(payload.replace(/\s+/g, '')) : decodeURIComponent(payload);
+    } catch (_) {
+      return false;
+    }
+    var clean = decoded.replace(/[\u0000-\u0020]+/g, ' ').trim();
+    if (!/^<svg[\s>]/i.test(clean)) return false;
+    if (/<(?:script|foreignobject|iframe|object|embed|use|a)\b/i.test(clean)) return false;
+    if (/\son[a-z]+\s*=|javascript:|vbscript:|data:text\/html/i.test(clean)) return false;
+    return true;
+  }
+
   function isDangerousUrlAttr(val) {
     var normalized = String(val || '').replace(/[\u0000-\u0020]+/g, '').toLowerCase();
     return normalized.indexOf('javascript:') === 0 ||
@@ -302,7 +321,9 @@
           if (nodeTag === 'use') {
             if (val.indexOf('#') !== 0) node.removeAttribute(attrs[i].name);
           } else if (isDangerousUrlAttr(val)) {
-            node.removeAttribute(attrs[i].name);
+            if (!(nodeTag === 'img' && name === 'src' && isSafeSvgImageDataUrl(val))) {
+              node.removeAttribute(attrs[i].name);
+            }
           }
         }
       }
@@ -759,19 +780,27 @@
     document.addEventListener(name, handle, useCapture);
   });
 
-  // data-vibe-img-fallback="jpgpng|<fallbackUrl>": .jpg yüklenemezse .png dene, sonra fallback
+  // data-vibe-img-fallback="jpgpng|<fallbackUrl>" ve data-vibe-fallback-src="<base64OrUrl>"
   document.addEventListener('error', function (evt) {
     var el = evt.target;
     if (!el || !el.getAttribute) return;
     var spec = el.getAttribute('data-vibe-img-fallback');
-    if (!spec) return;
-    if (spec.indexOf('jpgpng|') === 0) {
+    if (spec && spec.indexOf('jpgpng|') === 0) {
       var fallback = spec.slice(7);
       if (/\.jpg(\?|$)/i.test(el.src) && !el.dataset.pngTried) {
         el.dataset.pngTried = '1';
         el.src = el.src.slice(0, el.src.lastIndexOf('.jpg')) + '.png';
       } else if (el.src !== fallback) {
         el.src = fallback;
+      }
+      return;
+    }
+    var fbSrc = el.getAttribute('data-vibe-fallback-src');
+    if (fbSrc && !el.dataset.vibeFbTried) {
+      el.dataset.vibeFbTried = '1';
+      var decodedFb = /^https?:\/\//i.test(fbSrc) ? fbSrc : b64decode(fbSrc);
+      if (/^https?:\/\//i.test(decodedFb) && el.src !== decodedFb) {
+        el.src = decodedFb;
       }
     }
   }, true);

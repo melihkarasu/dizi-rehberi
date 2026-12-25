@@ -350,7 +350,7 @@ function escapeHtml(str) {
                       <span>+</span> İzleme Listeme Ekle
                     </button>
                   ` : `
-                    <button data-vibe-onclick="openTrackerModal|t:${escapeHtml(show.id)}" class="text-xs text-blue-400 hover:text-blue-300 font-bold transition">
+                    <button data-vibe-onclick="openTrackerModal|${window.vibeEncodeToken(show.id)}" class="text-xs text-blue-400 hover:text-blue-300 font-bold transition">
                       Bölüm Takibi &rarr;
                     </button>
                     <span class="text-[11px] px-2 py-0.5 rounded-md font-semibold ${show.status === 'watching' ? 'bg-blue-500/20 text-blue-300' : (show.status === 'completed' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-mistral-cream text-mistral-slate')}">
